@@ -1,4 +1,4 @@
-# HydraSol — Solar Powered Automatic Dewatering System
+# Solar Powered Automatic Dewatering System
 ## Complete PlatformIO / Arduino Project for ESP32 DevKit V1
 
 ---
@@ -266,4 +266,4 @@ MIT License — Free to use, modify, and distribute with attribution.
 
 ---
 
-*HydraSol Firmware v1.0.0 | ESP32 DevKit V1 | Solar Dewatering System*
+*Solar Powered Automatic Dewatering System Firmware v1.1.0 | ESP32 DevKit V1*
