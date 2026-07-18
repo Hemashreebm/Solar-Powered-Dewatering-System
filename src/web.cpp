@@ -7,6 +7,7 @@
 #include "config.h"
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
+#include <esp_task_wdt.h>
 
 // Global instance
 WebModule WebApp;
@@ -67,6 +68,7 @@ void WebModule::connectSTA() {
 
     uint32_t t = millis();
     while (WiFi.status() != WL_CONNECTED && (millis() - t) < WIFI_STA_TIMEOUT_MS) {
+        esp_task_wdt_reset(); // Feed the watchdog timer
         delay(500);
         Serial.print('.');
     }

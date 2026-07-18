@@ -4,6 +4,7 @@
 // ============================================================
 #include "gsm.h"
 #include "pins.h"
+#include <esp_task_wdt.h>
 
 // Global instance
 // HardwareSerial(2) = UART2
@@ -70,6 +71,7 @@ bool GsmModule::initModem() {
 bool GsmModule::waitForNetwork(uint32_t timeoutMs) {
     uint32_t start = millis();
     while (millis() - start < timeoutMs) {
+        esp_task_wdt_reset(); // Feed the watchdog timer
         if (_modem.isNetworkConnected()) return true;
         delay(1000);
     }

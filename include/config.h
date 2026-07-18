@@ -16,8 +16,8 @@
 // ─── Wi-Fi Station (connect to home router for Firebase) ───
 // ↓↓ SET YOUR HOME WiFi SSID AND PASSWORD HERE ↓↓
 #define WIFI_STA_ENABLED    true
-#define WIFI_STA_SSID       "YourHomeWiFiName"      // ← Change this
-#define WIFI_STA_PASSWORD   "YourHomeWiFiPassword"  // ← Change this
+#define WIFI_STA_SSID       "AUSTUDENT"      // WiFi SSID
+#define WIFI_STA_PASSWORD   "4592cdef0912"  // WiFi Password
 #define WIFI_STA_TIMEOUT_MS 15000UL  // 15 second connection timeout
 
 // ─── Firebase Realtime Database ────────────────────────────
@@ -30,7 +30,7 @@
 
 // ─── GSM / SMS Configuration ───────────────────────────────
 #define GSM_BAUD_RATE       9600
-#define SMS_PHONE_NUMBER    "+917204023692"    // Updated number
+#define SMS_PHONE_NUMBER    "+916302074378"    // Reverted number
 #define SMS_ENABLED         true
 
 // ─── Water Level Thresholds ────────────────────────────────
