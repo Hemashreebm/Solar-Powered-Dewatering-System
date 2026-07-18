@@ -40,7 +40,8 @@ const App = {
 
 // ── WebSocket ─────────────────────────────────────────────────
 function connectWS() {
-  const wsUrl = `ws://${location.hostname}/ws`;
+  const host = (location.hostname && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') ? location.hostname : '192.168.4.1';
+  const wsUrl = `ws://${host}/ws`;
   App.ws = new WebSocket(wsUrl);
 
   App.ws.onopen = () => {
