@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Solar Powered Dewatering System — Online Dashboard</title>
+  <meta name="description" content="Solar Powered Dewatering System — Cloud Dashboard powered by Firebase"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+  <!-- Firebase SDK v9 compat -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+/* ── Reset ───────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:#060B14;color:#EAF2FA;
+  font-family:'Space Grotesk',sans-serif;
+  min-height:100vh;
+}
+
+/* ── Design Tokens ──────────────────────────────────────── */
+:root{
+  --bg:#060B14;--bg2:#0A121F;
+  --panel:rgba(13,20,32,0.75);
+  --border:rgba(148,178,210,0.14);
+  --cyan:#22D3EE;--cyan-dim:rgba(34,211,238,0.1);
+  --green:#34D399;--red:#FB7185;--yellow:#FFB020;--blue:#60A5FA;
+  --text:#EAF2FA;--dim:#7A96B0;
+  --r:14px;--mono:'JetBrains Mono',monospace;
+}
+
+/* ── Header ─────────────────────────────────────────────── */
+header{
+  background:rgba(6,11,20,0.95);
+  border-bottom:1px solid var(--border);
+  padding:14px 24px;
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:100;backdrop-filter:blur(12px);
+}
+.logo{font-size:20px;font-weight:700;display:flex;align-items:center;gap:8px}
+.logo span{color:var(--cyan)}
+.header-right{display:flex;align-items:center;gap:14px;font-family:var(--mono);font-size:12px}
+.firebase-badge{
+  display:flex;align-items:center;gap:6px;
+  background:var(--cyan-dim);border:1px solid rgba(34,211,238,0.3);
+  padding:4px 10px;border-radius:999px;
+}
+.fb-dot{width:7px;height:7px;border-radius:50%;background:var(--red)}
+.fb-dot.live{background:var(--green);box-shadow:0 0 6px var(--green)}
+#last-update{color:var(--dim)}
+
+/* ── Main layout ────────────────────────────────────────── */
+main{max-width:1400px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:20px}
+
+/* ── Setup Banner (shown when Firebase not configured) ──── */
+#setup-banner{
+  border:1px solid rgba(255,176,32,0.4);
+  border-radius:var(--r);padding:20px 24px;
+  background:rgba(255,176,32,0.07);
+  display:none;
+}
+#setup-banner h3{color:var(--yellow);margin-bottom:8px;font-size:16px}
+#setup-banner code{
+  display:block;margin:8px 0;padding:10px 14px;
+  background:rgba(0,0,0,0.4);border-radius:8px;
+  font-family:var(--mono);font-size:12px;color:var(--cyan);
+}
+#setup-banner a{color:var(--cyan);text-underline-offset:3px}
+
+/* ── Section heading ────────────────────────────────────── */
+.eyebrow{
+  font-family:var(--mono);font-size:10px;
+  letter-spacing:.15em;text-transform:uppercase;
+  color:var(--cyan);margin-bottom:4px;
+  display:flex;align-items:center;gap:8px;
+}
+.eyebrow::before{content:'';display:inline-block;width:18px;height:1px;background:var(--cyan)}
+h2{font-size:22px;font-weight:700;margin-bottom:18px}
+
+/* ── Glass Card ─────────────────────────────────────────── */
+.card{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  padding:18px;
+  backdrop-filter:blur(14px);
+}
+.card-sm{padding:14px}
+.card-header{
+  font-family:var(--mono);font-size:11px;
+  text-transform:uppercase;letter-spacing:.1em;
+  color:var(--dim);margin-bottom:10px;
+}
+
+/* ── KPI value ──────────────────────────────────────────── */
+.kpi{font-family:var(--mono);font-size:32px;font-weight:700;line-height:1}
+.cyan{color:var(--cyan)}.green{color:var(--green)}.red{color:var(--red)}.yellow{color:var(--yellow)}
+
+/* ── Pill status ────────────────────────────────────────── */
+.pill{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:3px 10px;border-radius:999px;
+  font-family:var(--mono);font-size:11px;
+}
+.on {background:rgba(52,211,153,.12);color:var(--green);border:1px solid rgba(52,211,153,.3)}
+.off{background:rgba(251,113,133,.12);color:var(--red);  border:1px solid rgba(251,113,133,.3)}
+.warn{background:rgba(255,176,32,.12);color:var(--yellow);border:1px solid rgba(255,176,32,.3)}
+.led{width:7px;height:7px;border-radius:50%;display:inline-block}
+
+/* ── Progress bar ───────────────────────────────────────── */
+.pb-wrap{background:rgba(255,255,255,.06);border-radius:999px;overflow:hidden;height:8px;margin:8px 0}
+.pb{height:100%;border-radius:999px;transition:width .8s ease}
+.pb.cyan  {background:linear-gradient(90deg,#0EA5C4,var(--cyan))}
+.pb.green {background:linear-gradient(90deg,#059669,var(--green))}
+.pb.yellow{background:linear-gradient(90deg,#D97706,var(--yellow))}
+.pb.red   {background:linear-gradient(90deg,#BE123C,var(--red))}
+
+/* ── Signal bars ────────────────────────────────────────── */
+.sig-bars{display:flex;align-items:flex-end;gap:3px;height:18px}
+.sig-bar{width:5px;background:var(--border);border-radius:2px;transition:background .3s}
+.sig-bar.on{background:var(--green)}
+
+/* ── Stat row ───────────────────────────────────────────── */
+.stat-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:9px 0;border-bottom:1px solid rgba(148,178,210,.08);font-size:13px;
+}
+.stat-row:last-child{border-bottom:none}
+.stat-label{color:var(--dim)}
+.stat-val{font-family:var(--mono);font-weight:500}
+
+/* ── Grid ───────────────────────────────────────────────── */
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.g2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+@media(max-width:1100px){.g4{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:800px) {.g3{grid-template-columns:1fr 1fr}}
+@media(max-width:640px) {.g4,.g3,.g2{grid-template-columns:1fr}}
+
+/* ── Log table ──────────────────────────────────────────── */
+.log-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px}
+.log-table th{
+  padding:8px 12px;text-align:left;color:var(--dim);
+  border-bottom:1px solid var(--border);font-size:10px;
+  text-transform:uppercase;letter-spacing:.08em;
+}
+.log-table td{padding:7px 12px;border-bottom:1px solid rgba(148,178,210,.06)}
+.log-info {color:var(--text)}
+.log-warn {color:var(--yellow)}
+.log-error{color:var(--red)}
+
+/* ── Charts ─────────────────────────────────────────────── */
+.chart-box{height:140px;position:relative}
+
+/* ── Timeline status ────────────────────────────────────── */
+#offline-overlay{
+  display:none;text-align:center;padding:60px 20px;
+  font-family:var(--mono);color:var(--dim);
+}
+#offline-overlay .code{font-size:48px;margin-bottom:8px}
+
+/* ── Footer ─────────────────────────────────────────────── */
+footer{
+  text-align:center;padding:24px;
+  font-family:var(--mono);font-size:11px;color:var(--dim);
+  border-top:1px solid var(--border);margin-top:20px;
+}
+footer a{color:var(--cyan);text-underline-offset:3px}
+
+/* ── Gauge ──────────────────────────────────────────────── */
+.gauge-wrap{position:relative;max-width:200px;margin:0 auto;text-align:center}
+.gauge-center{
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-42%);text-align:center;
+}
+  </style>
+</head>
+<body>
+
+<!-- ══ HEADER ════════════════════════════════════════════════ -->
+<header>
+  <div class="logo">💧 Solar<span>Dewatering</span>
+    <span style="font-size:11px;color:var(--dim);font-family:var(--mono);margin-left:4px">Solar Powered Dewatering System</span>
+  </div>
+  <div class="header-right">
+    <div class="firebase-badge">
+      <div class="fb-dot" id="fb-dot"></div>
+      <span id="fb-status">Connecting…</span>
+    </div>
+    <span id="last-update">—</span>
+  </div>
+</header>
+
+<!-- ══ MAIN ══════════════════════════════════════════════════ -->
+<main>
+
+  <!-- Setup guide — shown when FIREBASE_CONFIG is not set -->
+  <div id="setup-banner">
+    <h3>⚠️ Firebase Not Configured</h3>
+    <p style="font-size:13px;margin-bottom:12px;color:var(--dim)">
+      Edit this file and fill in your Firebase project details below to enable live data.
+    </p>
+    <ol style="font-size:13px;color:var(--dim);padding-left:20px;line-height:2">
+      <li>Go to <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> → Create Project</li>
+      <li>Build → Realtime Database → Create Database (choose Test Mode)</li>
+      <li>Project Settings → General → Your apps → Add web app → copy firebaseConfig</li>
+      <li>Project Settings → Service Accounts → Database Secrets → copy the secret</li>
+      <li>Paste both into <code>config.h</code> on your ESP32 AND into the FIREBASE_CONFIG below in this file</li>
+    </ol>
+    <code id="config-hint"></code>
+  </div>
+
+  <!-- ── KPI CARDS ──────────────────────────────────────── -->
+  <div>
+    <div class="eyebrow">Live Telemetry</div>
+    <h2>System Overview</h2>
+    <div class="g4" id="kpi-cards">
+
+      <!-- Water Level -->
+      <div class="card">
+        <div class="card-header">💧 Water Level</div>
+        <div class="kpi cyan" id="kpi-water">--%</div>
+        <div class="pb-wrap"><div class="pb cyan" id="pb-water" style="width:0%"></div></div>
+        <div class="stat-row"><span class="stat-label">Distance</span><span class="stat-val" id="kpi-dist">-- cm</span></div>
+        <div class="stat-row"><span class="stat-label">Float Sensor</span><span id="kpi-float" class="pill off"><span class="led" style="background:var(--red)"></span>CLEAR</span></div>
+      </div>
+
+      <!-- Battery -->
+      <div class="card">
+        <div class="card-header">🔋 Battery</div>
+        <div class="kpi green" id="kpi-batt">--%</div>
+        <div class="pb-wrap"><div class="pb green" id="pb-batt" style="width:0%"></div></div>
+        <div class="stat-row"><span class="stat-label">Voltage</span><span class="stat-val" id="kpi-batt-v">-- V</span></div>
+        <div class="stat-row"><span class="stat-label">Charging</span><span id="kpi-charge" class="pill off"><span class="led" style="background:var(--red)"></span>IDLE</span></div>
+      </div>
+
+      <!-- Pump & Relay -->
+      <div class="card">
+        <div class="card-header">⚙️ Pump Control</div>
+        <div style="margin-bottom:10px"><span id="kpi-pump" class="pill off" style="font-size:13px"><span class="led" style="background:var(--red)"></span>IDLE</span></div>
+        <div class="stat-row"><span class="stat-label">Relay</span><span id="kpi-relay" class="pill off"><span class="led" style="background:var(--red)"></span>OFF</span></div>
+        <div class="stat-row"><span class="stat-label">Mode</span><span id="kpi-mode" class="pill on"><span class="led" style="background:var(--green)"></span>AUTO</span></div>
+        <div class="stat-row"><span class="stat-label">Solar</span><span class="stat-val" id="kpi-solar">--</span></div>
+      </div>
+
+      <!-- GSM & System -->
+      <div class="card">
+        <div class="card-header">📶 GSM & System</div>
+        <div class="sig-bars" id="kpi-signal" style="margin-bottom:10px"></div>
+        <div class="stat-row"><span class="stat-label">SMS Sent</span><span class="stat-val" id="kpi-sms">0</span></div>
+        <div class="stat-row"><span class="stat-label">Uptime</span><span class="stat-val" id="kpi-uptime">--:--:--</span></div>
+        <div class="stat-row"><span class="stat-label">Free RAM</span><span class="stat-val" id="kpi-heap">--</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── GAUGES + STATS ────────────────────────────────── -->
+  <div class="g2">
+    <div class="card">
+      <div class="card-header">Water Level Gauge</div>
+      <div class="gauge-wrap">
+        <canvas id="gauge-water" width="200" height="200"></canvas>
+        <div class="gauge-center">
+          <div class="kpi cyan" id="gauge-water-val">--%</div>
+          <div style="font-size:11px;color:var(--dim);font-family:var(--mono)">Water</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">Battery Gauge</div>
+      <div class="gauge-wrap">
+        <canvas id="gauge-batt" width="200" height="200"></canvas>
+        <div class="gauge-center">
+          <div class="kpi green" id="gauge-batt-val">--%</div>
+          <div style="font-size:11px;color:var(--dim);font-family:var(--mono)">Battery</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── HISTORY CHARTS ────────────────────────────────── -->
+  <div class="card">
+    <div class="card-header">History (last 30 readings)</div>
+    <div class="g3" style="margin-top:8px">
+      <div>
+        <div style="font-size:11px;color:var(--dim);font-family:var(--mono);margin-bottom:6px">WATER LEVEL %</div>
+        <div class="chart-box"><canvas id="ch-water"></canvas></div>
+      </div>
+      <div>
+        <div style="font-size:11px;color:var(--dim);font-family:var(--mono);margin-bottom:6px">BATTERY %</div>
+        <div class="chart-box"><canvas id="ch-batt"></canvas></div>
+      </div>
+      <div>
+        <div style="font-size:11px;color:var(--dim);font-family:var(--mono);margin-bottom:6px">BATTERY VOLTAGE (V)</div>
+        <div class="chart-box"><canvas id="ch-volt"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── FULL STAT TABLE ───────────────────────────────── -->
+  <div class="g2">
+    <div class="card">
+      <div class="card-header">All Sensor Values</div>
+      <div class="stat-row"><span class="stat-label">Water Level %</span><span class="stat-val cyan" id="d-water">--%</span></div>
+      <div class="stat-row"><span class="stat-label">Distance (cm)</span><span class="stat-val" id="d-dist">-- cm</span></div>
+      <div class="stat-row"><span class="stat-label">Float Sensor</span><span class="stat-val" id="d-float">CLEAR</span></div>
+      <div class="stat-row"><span class="stat-label">Sensor Fault</span><span class="stat-val" id="d-fault">OK</span></div>
+      <div class="stat-row"><span class="stat-label">Battery %</span><span class="stat-val green" id="d-batt">--%</span></div>
+      <div class="stat-row"><span class="stat-label">Battery Voltage</span><span class="stat-val" id="d-batt-v">-- V</span></div>
+      <div class="stat-row"><span class="stat-label">Solar Voltage</span><span class="stat-val yellow" id="d-solar">--</span></div>
+      <div class="stat-row"><span class="stat-label">Charging</span><span class="stat-val" id="d-charge">IDLE</span></div>
+    </div>
+    <div class="card">
+      <div class="card-header">Control & Network</div>
+      <div class="stat-row"><span class="stat-label">Pump</span><span class="stat-val" id="d-pump">IDLE</span></div>
+      <div class="stat-row"><span class="stat-label">Relay</span><span class="stat-val" id="d-relay">OFF</span></div>
+      <div class="stat-row"><span class="stat-label">Mode</span><span class="stat-val" id="d-mode">AUTO</span></div>
+      <div class="stat-row"><span class="stat-label">Pump Timeout</span><span class="stat-val" id="d-timeout">NO</span></div>
+      <div class="stat-row"><span class="stat-label">Green LED</span><span class="stat-val" id="d-ledg">OFF</span></div>
+      <div class="stat-row"><span class="stat-label">Red LED</span><span class="stat-val" id="d-ledr">OFF</span></div>
+      <div class="stat-row"><span class="stat-label">GSM Signal</span><span class="stat-val" id="d-sig">--</span></div>
+      <div class="stat-row"><span class="stat-label">SMS Count</span><span class="stat-val" id="d-sms">0</span></div>
+      <div class="stat-row"><span class="stat-label">Last SMS</span><span class="stat-val" style="font-size:11px" id="d-last-sms">—</span></div>
+      <div class="stat-row"><span class="stat-label">STA Connected</span><span class="stat-val" id="d-sta">NO</span></div>
+      <div class="stat-row" style="flex-wrap: wrap; gap: 4px; padding: 12px 0 6px 0">
+        <span class="stat-label" style="width: 100%">SMS Alert Number</span>
+        <div style="display:flex; gap:6px; align-items:center; width:100%">
+          <input type="text" id="fb-phone-input" value="--" style="background:rgba(255,255,255,0.05); border:1px solid var(--border); border-radius:4px; padding:6px 10px; font-family:var(--mono); color:#fff; font-size:12px; flex:1"/>
+          <button id="fb-btn-phone" style="background:var(--cyan-dim); border:1px solid rgba(34,211,238,0.4); color:var(--cyan); border-radius:4px; padding:6px 12px; font-family:var(--mono); font-size:11px; cursor:pointer; height:30px">Update</button>
+        </div>
+      </div>
+      <div class="stat-row"><span class="stat-label">Free Heap</span><span class="stat-val" id="d-heap">--</span></div>
+      <div class="stat-row"><span class="stat-label">Uptime</span><span class="stat-val" id="d-uptime">--</span></div>
+    </div>
+  </div>
+
+  <!-- ── EVENT LOG ─────────────────────────────────────── -->
+  <div class="card">
+    <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
+      <span>📋 Firebase Event Log</span>
+      <span style="font-family:var(--mono);font-size:11px;color:var(--dim)" id="log-count">0 events</span>
+    </div>
+    <div style="overflow-x:auto;margin-top:8px">
+      <table class="log-table">
+        <thead>
+          <tr><th>Time</th><th>Level</th><th>Message</th></tr>
+        </thead>
+        <tbody id="log-tbody">
+          <tr><td colspan="3" style="color:var(--dim);text-align:center;padding:20px">Waiting for Firebase data…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  Solar Powered Dewatering System — ESP32 + Firebase
+  &nbsp;|&nbsp; <a href="https://github.com" target="_blank">View on GitHub</a>
+  &nbsp;|&nbsp; Local dashboard: <a href="http://192.168.4.1" target="_blank">192.168.4.1</a>
+</footer>
+
+<!-- ══ FIREBASE CONFIG — EDIT THIS ══════════════════════════ -->
+<script>
+// ┌──────────────────────────────────────────────────────────────┐
+// │  STEP 1: Replace these values with your Firebase project     │
+// │  Get from: Firebase Console → Project Settings → General     │
+// └──────────────────────────────────────────────────────────────┘
+const FIREBASE_CONFIG = {
+  apiKey:            "YOUR_API_KEY",           // ← Replace
+  authDomain:        "YOUR_PROJECT.firebaseapp.com",
+  databaseURL:       "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
+  projectId:         "YOUR_PROJECT_ID",
+  storageBucket:     "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId:             "YOUR_APP_ID"
+};
+// When databaseURL above is correct, data will appear automatically
+// as the ESP32 pushes to Firebase every 10 seconds.
+</script>
+
+<!-- ══ APP LOGIC ═════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+// ── History buffers (30 points) ──────────────────────────────
+const MAX_HIST = 30;
+const hist = { labels: [], water: [], batt: [], volt: [] };
+
+// ── Gauge charts ─────────────────────────────────────────────
+Chart.defaults.color = '#7A96B0';
+Chart.defaults.font.family = "'JetBrains Mono',monospace";
+
+function makeGauge(id, color) {
+  const ctx = document.getElementById(id)?.getContext('2d');
+  if (!ctx) return null;
+  return new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      datasets: [{
+        data: [0, 100],
+        backgroundColor: [color, 'rgba(255,255,255,0.05)'],
+        borderWidth: 0,
+        circumference: 240,
+        rotation: 240
+      }]
+    },
+    options: {
+      responsive: true,
+      cutout: '76%',
+      animation: { duration: 700 },
+      plugins: { legend: { display: false }, tooltip: { enabled: false } }
+    }
+  });
+}
+
+function makeLineChart(id, color, label) {
+  const ctx = document.getElementById(id)?.getContext('2d');
+  if (!ctx) return null;
+  return new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: hist.labels,
+      datasets: [{
+        label,
+        data: id === 'ch-water' ? hist.water : id === 'ch-batt' ? hist.batt : hist.volt,
+        borderColor: color,
+        backgroundColor: color + '18',
+        fill: true,
+        tension: 0.4,
+        pointRadius: 0,
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      scales: {
+        x: { display: false },
+        y: {
+          grid: { color: 'rgba(148,178,210,0.07)' },
+          ticks: { maxTicksLimit: 4 }
+        }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+
+const gaugeWater = makeGauge('gauge-water', '#22D3EE');
+const gaugeBatt  = makeGauge('gauge-batt',  '#34D399');
+const chWater    = makeLineChart('ch-water', '#22D3EE', 'Water %');
+const chBatt     = makeLineChart('ch-batt',  '#34D399', 'Battery %');
+const chVolt     = makeLineChart('ch-volt',  '#FFB020', 'Voltage V');
+
+function updateGauge(chart, pct, color) {
+  if (!chart) return;
+  chart.data.datasets[0].data = [pct, 100 - pct];
+  chart.data.datasets[0].backgroundColor[0] = color;
+  chart.update('none');
+}
+
+function pushHist(water, batt, volt) {
+  const t = new Date().toLocaleTimeString('en', { hour12: false });
+  [hist.labels, hist.water, hist.batt, hist.volt].forEach(a => {
+    if (a.length >= MAX_HIST) a.shift();
+  });
+  hist.labels.push(t);
+  hist.water.push(parseFloat(water) || 0);
+  hist.batt.push(parseFloat(batt)   || 0);
+  hist.volt.push(parseFloat(volt)   || 0);
+  chWater?.update('none');
+  chBatt?.update('none');
+  chVolt?.update('none');
+}
+
+// ── DOM helpers ──────────────────────────────────────────────
+function $s(id, val) { const e = document.getElementById(id); if (e) e.textContent = val; }
+function $pb(id, pct, cls) {
+  const e = document.getElementById(id); if (!e) return;
+  e.style.width = Math.max(0, Math.min(100, pct)) + '%';
+  e.className = 'pb ' + cls;
+}
+function $pill(id, on, onTxt, offTxt) {
+  const e = document.getElementById(id); if (!e) return;
+  e.className = 'pill ' + (on ? 'on' : 'off');
+  e.innerHTML = `<span class="led" style="background:${on ? 'var(--green)' : 'var(--red)'}"></span>${on ? onTxt : offTxt}`;
+}
+function sigBars(id, bars) {
+  const e = document.getElementById(id); if (!e) return;
+  e.innerHTML = Array.from({length:5},(_,i) =>
+    `<div class="sig-bar${i<bars?' on':''}" style="height:${6+i*3}px"></div>`
+  ).join('');
+}
+function fmtUptime(s) {
+  s = parseInt(s) || 0;
+  return `${String(Math.floor(s/3600)).padStart(2,'0')}:${String(Math.floor(s%3600/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+}
+function fmtTime(ms) {
+  return new Date(ms).toLocaleTimeString();
+}
+
+// ── Main data render ─────────────────────────────────────────
+function renderData(d) {
+  const water = parseFloat(d.waterLevelPct) || 0;
+  const batt  = parseInt(d.batteryPct)      || 0;
+  const bv    = parseFloat(d.batteryVoltage)|| 0;
+
+  // KPI cards
+  $s('kpi-water', water.toFixed(1) + '%');
+  $s('kpi-dist',  parseFloat(d.distanceCm).toFixed(1) + ' cm');
+  $pb('pb-water', water, water >= 80 ? 'red' : water >= 60 ? 'yellow' : 'cyan');
+  $pill('kpi-float', d.floatTriggered, 'TRIGGERED', 'CLEAR');
+
+  $s('kpi-batt',   batt + '%');
+  $s('kpi-batt-v', bv.toFixed(2) + ' V');
+  $pb('pb-batt',   batt, batt <= 20 ? 'red' : batt <= 40 ? 'yellow' : 'green');
+  $pill('kpi-charge', d.isCharging, 'CHARGING', 'IDLE');
+
+  $pill('kpi-pump',  d.pumpOn,    'RUNNING', 'IDLE');
+  $pill('kpi-relay', d.relayOn,   'ON',      'OFF');
+  $pill('kpi-mode',  !d.manualMode,'AUTO',   'MANUAL');
+  $s('kpi-solar',  d.solarVoltage > 0 ? parseFloat(d.solarVoltage).toFixed(1) + ' V' : '--');
+
+  sigBars('kpi-signal', parseInt(d.signalBars) || 0);
+  $s('kpi-sms',    d.smsSentCount);
+  $s('kpi-uptime', fmtUptime(d.uptime));
+  $s('kpi-heap',   Math.round(d.freeHeap / 1024) + ' KB');
+
+  // Gauges
+  updateGauge(gaugeWater, water,
+    water >= 80 ? '#FB7185' : water >= 60 ? '#FFB020' : '#22D3EE');
+  updateGauge(gaugeBatt, batt,
+    batt <= 20 ? '#FB7185' : batt <= 40 ? '#FFB020' : '#34D399');
+  $s('gauge-water-val', water.toFixed(0) + '%');
+  $s('gauge-batt-val',  batt + '%');
+
+  // Stat table
+  $s('d-water',  water.toFixed(1) + '%');
+  $s('d-dist',   parseFloat(d.distanceCm).toFixed(1) + ' cm');
+  $s('d-float',  d.floatTriggered ? 'TRIGGERED' : 'CLEAR');
+  $s('d-fault',  d.sensorFault    ? '⚠️ FAULT'  : 'OK');
+  $s('d-batt',   batt + '%');
+  $s('d-batt-v', bv.toFixed(2) + ' V');
+  $s('d-solar',  d.solarVoltage > 0 ? parseFloat(d.solarVoltage).toFixed(1) + ' V' : '--');
+  $s('d-charge', d.isCharging  ? 'CHARGING' : 'IDLE');
+  $s('d-pump',   d.pumpOn      ? 'RUNNING'  : 'IDLE');
+  $s('d-relay',  d.relayOn     ? 'ENERGIZED': 'OFF');
+  $s('d-mode',   d.manualMode  ? 'MANUAL'   : 'AUTO');
+  $s('d-timeout',d.pumpTimedOut? 'YES'      : 'NO');
+  $s('d-ledg',   d.greenLed   ? '🟢 ON'    : '⚫ OFF');
+  $s('d-ledr',   d.redLed     ? '🔴 ON'    : '⚫ OFF');
+  $s('d-sig',    `${d.signalQuality || '--'} (${d.signalBars || 0}/5)`);
+  $s('d-sms',    d.smsSentCount || 0);
+  $s('d-last-sms',d.lastSms || '—');
+  $s('d-sta',    d.staConnected ? 'YES' : 'NO');
+  $s('d-heap',   Math.round(d.freeHeap / 1024) + ' KB');
+  $s('d-uptime', fmtUptime(d.uptime));
+
+  // Sync Phone Number Input
+  const phoneInput = document.getElementById('fb-phone-input');
+  if (phoneInput && document.activeElement !== phoneInput && d.smsPhoneNumber) {
+    phoneInput.value = d.smsPhoneNumber;
+  }
+
+  // History charts
+  pushHist(water, batt, bv);
+
+  // Header timestamp
+  const ts = d.timestamp ? fmtTime(d.timestamp) : new Date().toLocaleTimeString();
+  $s('last-update', 'Updated ' + ts);
+}
+
+// ── Firebase event log ───────────────────────────────────────
+const logEvents = [];
+function renderLogs() {
+  const tbody = document.getElementById('log-tbody');
+  if (!tbody) return;
+  $s('log-count', logEvents.length + ' events');
+  if (logEvents.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="3" style="color:var(--dim);text-align:center;padding:20px">No events yet</td></tr>';
+    return;
+  }
+  tbody.innerHTML = logEvents.slice(0, 50).map(e => {
+    const cls = e.level === 'error' ? 'log-error' : e.level === 'warn' ? 'log-warn' : 'log-info';
+    return `<tr class="${cls}"><td>${fmtTime(e.ts || Date.now())}</td><td style="text-transform:uppercase">${e.level}</td><td>${e.msg}</td></tr>`;
+  }).join('');
+}
+
+// ── Firebase init ─────────────────────────────────────────────
+function isFirebaseConfigured() {
+  return FIREBASE_CONFIG.databaseURL &&
+         !FIREBASE_CONFIG.databaseURL.includes('YOUR_PROJECT') &&
+         !FIREBASE_CONFIG.apiKey.includes('YOUR_API_KEY');
+}
+
+function setFbStatus(connected, text) {
+  const dot  = document.getElementById('fb-dot');
+  const stat = document.getElementById('fb-status');
+  if (dot)  dot.className  = 'fb-dot' + (connected ? ' live' : '');
+  if (stat) stat.textContent = text;
+}
+
+function initFirebase() {
+  if (!isFirebaseConfigured()) {
+    document.getElementById('setup-banner').style.display = 'block';
+    document.getElementById('config-hint').textContent =
+      '// In config.h on ESP32:\n#define FIREBASE_HOST "your-project-default-rtdb.firebaseio.com"\n#define FIREBASE_SECRET "your-secret"';
+    setFbStatus(false, 'Not configured');
+    return;
+  }
+
+  try {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    const db = firebase.database();
+    setFbStatus(false, 'Connecting…');
+
+    // Listen for telemetry updates
+    db.ref('/telemetry').on('value', snap => {
+      const d = snap.val();
+      if (!d) {
+        setFbStatus(false, 'No data yet');
+        return;
+      }
+      setFbStatus(true, 'Live');
+      renderData(d);
+    }, err => {
+      setFbStatus(false, 'Auth error');
+      console.error('Firebase error:', err);
+    });
+
+    // Update phone button listener
+    document.getElementById('fb-btn-phone')?.addEventListener('click', () => {
+      const val = document.getElementById('fb-phone-input')?.value;
+      if (val) {
+        db.ref('/config/phone').set(val);
+        db.ref('/events').push({
+          level: 'info',
+          msg: `Requested phone update from cloud dashboard: ${val}`,
+          ts: Date.now()
+        });
+      }
+    });
+
+    // Listen for events log
+    db.ref('/events').orderByChild('ts').limitToLast(50).on('value', snap => {
+      logEvents.length = 0;
+      snap.forEach(child => {
+        logEvents.unshift(child.val());
+      });
+      renderLogs();
+    });
+
+    // Detect connection state
+    db.ref('.info/connected').on('value', snap => {
+      if (!snap.val()) setFbStatus(false, 'Reconnecting…');
+    });
+
+  } catch(e) {
+    setFbStatus(false, 'Error: ' + e.message);
+    console.error('Firebase init failed:', e);
+  }
+}
+
+// Boot
+document.addEventListener('DOMContentLoaded', initFirebase);
+</script>
+
+</body>
+</html>

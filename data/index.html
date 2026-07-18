@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Solar Powered Dewatering System — Dashboard</title>
+  <meta name="description" content="ESP32 Solar-Powered Automatic Dewatering System — Real-Time IoT Dashboard"/>
+  <link rel="stylesheet" href="style.css"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ══ TICKER ════════════════════════════════════════════════ -->
+<div id="ticker">
+  <div class="ticker-track" id="ticker-track">
+    <span class="ticker-item"><span class="ticker-dot"></span>SOLAR <b>--V</b></span>
+    <span class="ticker-item"><span class="ticker-dot"></span>BATTERY <b>--%</b></span>
+    <span class="ticker-item"><span class="ticker-dot"></span>WATER <b>--%</b></span>
+    <span class="ticker-item"><span class="ticker-dot"></span>PUMP <b>IDLE</b></span>
+  </div>
+</div>
+
+<!-- ══ NAVBAR ════════════════════════════════════════════════ -->
+<nav id="navbar">
+  <div class="nav-logo">
+    <i class="fa-solid fa-droplet" style="color:var(--cyan)"></i>
+    Solar<span>Dewatering</span>
+    <span style="font-size:10px;color:var(--text-dim);font-family:var(--font-mono);margin-left:6px">v1.1</span>
+  </div>
+
+  <div class="nav-tabs">
+    <div class="nav-tab active" data-page="home">
+      <i class="fa-solid fa-house"></i> Home
+    </div>
+    <div class="nav-tab" data-page="dashboard">
+      <i class="fa-solid fa-gauge-high"></i> Dashboard
+    </div>
+    <div class="nav-tab" data-page="simulation">
+      <i class="fa-solid fa-play-circle"></i> Simulation
+    </div>
+    <div class="nav-tab" data-page="components">
+      <i class="fa-solid fa-microchip"></i> Components
+    </div>
+    <div class="nav-tab" data-page="circuit">
+      <i class="fa-solid fa-diagram-project"></i> Circuit
+    </div>
+    <div class="nav-tab" data-page="logs">
+      <i class="fa-solid fa-list"></i> Logs
+    </div>
+    <div class="nav-tab" data-page="settings">
+      <i class="fa-solid fa-gear"></i> Settings
+    </div>
+  </div>
+
+  <div class="nav-right">
+    <div class="ws-status">
+      <div class="ws-dot disconnected" id="ws-dot"></div>
+      <span id="ws-text" class="mono" style="font-size:11px">Connecting…</span>
+    </div>
+    <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-dim)" id="nav-time"></div>
+  </div>
+</nav>
+
+<!-- ══ APP ══════════════════════════════════════════════════ -->
+<div id="app">
+
+  <!-- ════════════════════════════════════════════════════════
+       PAGE: HOME
+  ════════════════════════════════════════════════════════ -->
+  <div class="page active" id="page-home">
+    <div class="eyebrow">System Overview</div>
+    <h2 class="section-title">Solar Powered Dewatering System</h2>
+    <p class="section-sub" style="color:var(--text-dim);font-size:13px;margin-bottom:20px">
+      ESP32 DevKit V1 · JSN-SR04T Ultrasonic · TP4056 Charger · SIM800L GSM · Real-Time WebSocket
+    </p>
+
+    <!-- Main KPI cards -->
+    <div class="grid grid-4 mb-4">
+      <!-- Water Level -->
+      <div class="glass card">
+        <div class="card-header"><i class="fa-solid fa-water"></i> Water Level</div>
+        <div class="card-value cyan" id="h-water-pct">--%</div>
+        <div class="progress-wrap"><div class="progress-bar cyan" id="h-water-bar" style="width:0%"></div></div>
+        <div class="stat-row"><span class="stat-label">Distance</span><span class="stat-value mono" id="h-dist">-- cm</span></div>
+        <div class="stat-row"><span class="stat-label">Float</span><span id="h-float" class="pill pill-off"><span class="led" style="background:var(--red)"></span>CLEAR</span></div>
+      </div>
+
+      <!-- Battery -->
+      <div class="glass card">
+        <div class="card-header"><i class="fa-solid fa-battery-three-quarters"></i> Battery</div>
+        <div class="card-value green" id="h-batt-pct">--%</div>
+        <div class="progress-wrap"><div class="progress-bar green" id="h-batt-bar" style="width:0%"></div></div>
+        <div class="stat-row"><span class="stat-label">Voltage</span><span class="stat-value mono" id="h-batt-v">--V</span></div>
+        <div class="stat-row"><span class="stat-label">Charging</span><span id="h-charge" class="pill pill-off"><span class="led" style="background:var(--red)"></span>IDLE</span></div>
+      </div>
+
+      <!-- Pump & Relay -->
+      <div class="glass card">
+        <div class="card-header"><i class="fa-solid fa-pump-soap"></i> Pump Control</div>
+        <div style="margin-bottom:8px"><span id="h-pump" class="pill pill-off" style="font-size:13px"><span class="led" style="background:var(--red)"></span>IDLE</span></div>
+        <div class="stat-row"><span class="stat-label">Relay</span><span id="h-relay" class="pill pill-off"><span class="led" style="background:var(--red)"></span>OFF</span></div>
+        <div class="stat-row"><span class="stat-label">Mode</span><span id="h-mode" class="pill pill-on"><span class="led" style="background:var(--green)"></span>AUTO</span></div>
+        <div class="stat-row"><span class="stat-label">Solar</span><span class="stat-value mono" id="h-solar">--</span></div>
+      </div>
+
+      <!-- GSM & System -->
+      <div class="glass card">
+        <div class="card-header"><i class="fa-solid fa-tower-broadcast"></i> GSM & System</div>
+        <div class="signal-bars mb-4" id="h-signal"></div>
+        <div class="stat-row"><span class="stat-label">SMS Sent</span><span class="stat-value mono" id="h-sms">0</span></div>
+        <div class="stat-row"><span class="stat-label">Uptime</span><span class="stat-value mono" id="h-uptime">--:--:--</span></div>
+        <div class="stat-row"><span class="stat-label">Free RAM</span><span class="stat-value mono" id="h-heap">--</span></div>
+      </div>
+    </div>
+
+    <!-- Quick controls -->
+    <div class="glass card mb-4">
+      <div class="card-header">Quick Controls</div>
+      <div class="flex gap-4" style="flex-wrap:wrap">
+        <button class="btn btn-primary" id="btn-pump-on"><i class="fa-solid fa-play"></i> Pump ON</button>
+        <button class="btn btn-danger"  id="btn-pump-off"><i class="fa-solid fa-stop"></i> Pump OFF</button>
+        <button class="btn btn-ghost"   id="btn-auto"><i class="fa-solid fa-robot"></i> Auto Mode</button>
+        <button class="btn btn-ghost"   id="btn-manual"><i class="fa-solid fa-hand"></i> Manual Mode</button>
+      </div>
+    </div>
+
+    <!-- Indicators row -->
+    <div class="grid grid-4">
+      <div class="glass card card-sm">
+        <div class="card-header">Green LED</div>
+        <span class="mono" id="h-led-green">⚫ OFF</span>
+      </div>
+      <div class="glass card card-sm">
+        <div class="card-header">Red LED</div>
+        <span class="mono" id="h-led-red">⚫ OFF</span>
+      </div>
+      <div class="glass card card-sm">
+        <div class="card-header">Last SMS</div>
+        <span class="mono text-cyan" style="font-size:11px" id="h-last-sms">—</span>
+      </div>
+      <div class="glass card card-sm">
+        <div class="card-header">IP Address</div>
+        <span class="mono text-cyan">192.168.4.1</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════
+       PAGE: DASHBOARD
+  ════════════════════════════════════════════════════════ -->
+  <div class="page" id="page-dashboard">
+    <div class="eyebrow">Live Telemetry</div>
+    <h2 class="section-title">SCADA Dashboard</h2>
+
+    <!-- Gauges -->
+    <div class="grid grid-2 mb-4">
+      <div class="glass card" style="text-align:center">
+        <div class="card-header">Water Level</div>
+        <div class="gauge-container" style="position:relative;max-width:220px;margin:0 auto">
+          <canvas id="gauge-water" width="220" height="220"></canvas>
+          <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-35%);text-align:center">
+            <div class="card-value cyan" id="gauge-water-val">--%</div>
+            <div style="font-size:11px;color:var(--text-dim)">Water Level</div>
+          </div>
+        </div>
+      </div>
+      <div class="glass card" style="text-align:center">
+        <div class="card-header">Battery</div>
+        <div class="gauge-container" style="position:relative;max-width:220px;margin:0 auto">
+          <canvas id="gauge-batt" width="220" height="220"></canvas>
+          <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-35%);text-align:center">
+            <div class="card-value green" id="gauge-batt-val">--%</div>
+            <div style="font-size:11px;color:var(--text-dim)">Battery</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats table + charts -->
+    <div class="grid grid-2 mb-4">
+      <div class="glass card">
+        <div class="card-header">All Sensor Values</div>
+        <div class="stat-row"><span class="stat-label">Water Level %</span><span class="stat-value mono cyan" id="d-water-pct">--%</span></div>
+        <div class="stat-row"><span class="stat-label">Distance (cm)</span><span class="stat-value mono" id="d-dist">-- cm</span></div>
+        <div class="stat-row"><span class="stat-label">Float Sensor</span><span class="stat-value mono" id="d-float">CLEAR</span></div>
+        <div class="stat-row"><span class="stat-label">Sensor Status</span><span class="stat-value mono" id="d-fault">OK</span></div>
+        <div class="stat-row"><span class="stat-label">Battery %</span><span class="stat-value mono green" id="d-batt-pct">--%</span></div>
+        <div class="stat-row"><span class="stat-label">Battery Voltage</span><span class="stat-value mono" id="d-batt-v">--V</span></div>
+        <div class="stat-row"><span class="stat-label">Solar Voltage</span><span class="stat-value mono yellow" id="d-solar-v">--V</span></div>
+        <div class="stat-row"><span class="stat-label">Charging</span><span class="stat-value mono" id="d-charging">IDLE</span></div>
+        <div class="stat-row"><span class="stat-label">Pump</span><span class="stat-value mono" id="d-pump">IDLE</span></div>
+        <div class="stat-row"><span class="stat-label">Relay</span><span class="stat-value mono" id="d-relay">OFF</span></div>
+        <div class="stat-row"><span class="stat-label">Signal</span><span class="stat-value mono" id="d-signal-q">--</span></div>
+        <div class="stat-row"><span class="stat-label">SMS Sent</span><span class="stat-value mono" id="d-sms-count">0</span></div>
+        <div class="stat-row"><span class="stat-label">Mode</span><span class="stat-value mono" id="d-mode">AUTO</span></div>
+        <div class="stat-row"><span class="stat-label">Uptime</span><span class="stat-value mono" id="d-uptime">--</span></div>
+        <div class="stat-row"><span class="stat-label">Free Heap</span><span class="stat-value mono" id="d-heap">--</span></div>
+      </div>
+
+      <div class="glass card">
+        <div class="card-header">History Charts</div>
+        <div style="height:120px;margin-bottom:16px">
+          <canvas id="chart-water"></canvas>
+        </div>
+        <div class="card-header">Battery %</div>
+        <div style="height:120px;margin-bottom:16px">
+          <canvas id="chart-batt"></canvas>
+        </div>
+        <div class="card-header">Voltage (Battery & Solar)</div>
+        <div style="height:120px">
+          <canvas id="chart-multi"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════
+       PAGE: SIMULATION
+  ════════════════════════════════════════════════════════ -->
+  <div class="page" id="page-simulation">
+    <div class="eyebrow">System Visualization</div>
+    <h2 class="section-title">Real-Time Simulation</h2>
+    <p class="section-sub">Live animated view of the entire system — solar → battery → ESP32 → sensors → pump</p>
+    <div id="sim-stage" class="mb-4">
+      <svg id="sim-svg" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+
+    <div class="grid grid-4">
+      <div class="glass card card-sm">
+        <div class="card-header">Water Level</div>
+        <div class="card-value cyan" style="font-size:22px" id="sim-stat-water">--%</div>
+      </div>
+      <div class="glass card card-sm">
+        <div class="card-header">Battery</div>
+        <div class="card-value green" style="font-size:22px" id="sim-stat-batt">--%</div>
+      </div>
+      <div class="glass card card-sm">
+        <div class="card-header">Pump</div>
+        <div id="sim-stat-pump" class="pill pill-off"><span class="led" style="background:var(--red)"></span>IDLE</div>
+      </div>
+      <div class="glass card card-sm">
+        <div class="card-header">Charging</div>
+        <div id="sim-stat-charge" class="pill pill-off"><span class="led" style="background:var(--red)"></span>IDLE</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════
+       PAGE: COMPONENTS
+  ════════════════════════════════════════════════════════ -->
+  <div class="page" id="page-components">
+    <div class="eyebrow">Bill of Materials</div>
+    <h2 class="section-title">Component Explorer</h2>
+    <p class="section-sub">Click any component to see full specifications, GPIO connections, and working principle</p>
+
+    <div class="comp-grid" id="comp-grid"></div>
+    <div class="comp-detail" id="comp-detail"></div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════
+       PAGE: CIRCUIT
+  ════════════════════════════════════════════════════════ -->
+  <div class="page" id="page-circuit">
+    <div class="eyebrow">Schematic</div>
+    <h2 class="section-title">Interactive Circuit Diagram</h2>
+    <p class="section-sub">Hover wires to highlight signal paths · Click components for GPIO/voltage details · Scroll to zoom · Drag to pan</p>
+
+    <div id="circuit-wrap" class="mb-4">
+      <svg id="circuit-svg" viewBox="0 0 900 500"></svg>
+      <div id="circuit-tooltip" class="glass"></div>
+      <div class="circuit-controls">
+        <button class="circuit-btn" id="cz-in"  title="Zoom In"><i class="fa-solid fa-plus"></i></button>
+        <button class="circuit-btn" id="cz-out" title="Zoom Out"><i class="fa-solid fa-minus"></i></button>
+        <button class="circuit-btn" id="cz-rst" title="Reset"><i class="fa-solid fa-rotate"></i></button>
+      </div>
+    </div>
+
+    <!-- GPIO Reference -->
+    <div class="glass card">
+      <div class="card-header">GPIO Pin Map — ESP32 DevKit V1</div>
+      <div class="grid grid-4" style="margin-top:8px">
+        <div><div class="stat-row"><span class="stat-label mono" style="color:var(--cyan)">GPIO21</span><span class="stat-value">OLED SDA</span></div></div>
+        <div><div class="stat-row"><span class="stat-label mono" style="color:var(--cyan)">GPIO22</span><span class="stat-value">OLED SCL</span></div></div>
+        <div><div class="stat-row"><span class="stat-label mono" style="color:var(--yellow)">GPIO5</span><span class="stat-value">Ultrasonic TRIG</span></div></div>
+        <div><div class="stat-row"><span class="stat-label mono" style="color:var(--yellow)">GPIO16</span><span class="stat-value">Ultrasonic ECHO</span></div></div>
+        <div><div class="stat-row"><span class="stat-label mono" style="color:var(--green)">GPIO4</span><span class="stat-value">Float Sensor</span></div></div>
+        <div><div class="stat-row"><span class="stat-label mono" style="color:var(--red)">GPIO23</span><span class="stat-value">Relay IN</span></div></div>
+        <div><div class="stat-row"><span class="stat-label mono" style="color:var(--blue)">GPIO17</span><span class="stat-value">SIM800 RX (TX)</span></div></div>
+        <div><div class="stat-row"><span class="stat-label mono" style="color:var(--blue)">GPIO18</span><span class="stat-value">SIM800 TX (RX)</span></div></div>
+        <div><div class="stat-row"><span class="stat-label mono">GPIO25</span><span class="stat-value">Buzzer</span></div></div>
+        <div><div class="stat-row"><span class="stat-label mono" style="color:var(--green)">GPIO26</span><span class="stat-value">Green LED</span></div></div>
+        <div><div class="stat-row"><span class="stat-label mono" style="color:var(--red)">GPIO27</span><span class="stat-value">Red LED</span></div></div>
+        <div><div class="stat-row"><span class="stat-label mono" style="color:var(--yellow)">GPIO34</span><span class="stat-value">Battery ADC</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════
+       PAGE: LOGS
+  ════════════════════════════════════════════════════════ -->
+  <div class="page" id="page-logs">
+    <div class="eyebrow">System Logs</div>
+    <h2 class="section-title">Event & SMS Log</h2>
+
+    <div class="grid grid-2 mb-4">
+      <div class="glass card">
+        <div class="card-header">SMS Status</div>
+        <div class="stat-row"><span class="stat-label">Total Sent</span><span class="stat-value mono" id="sms-count">0</span></div>
+        <div class="stat-row"><span class="stat-label">Last SMS</span><span class="stat-value mono text-cyan" style="font-size:11px" id="sms-last">—</span></div>
+        <div class="stat-row"><span class="stat-label">SIM Ready</span><span class="stat-value mono" id="log-sim-ready">NO</span></div>
+      </div>
+      <div class="glass card">
+        <div class="card-header">Alert Summary</div>
+        <div class="stat-row"><span class="stat-label">Water High (&gt;80%)</span><span id="log-water-high" class="pill pill-off"><span class="led" style="background:var(--red)"></span>OK</span></div>
+        <div class="stat-row"><span class="stat-label">Battery Low (&lt;20%)</span><span id="log-batt-low" class="pill pill-off"><span class="led" style="background:var(--red)"></span>OK</span></div>
+        <div class="stat-row"><span class="stat-label">Sensor Fault</span><span id="log-fault" class="pill pill-off"><span class="led" style="background:var(--red)"></span>OK</span></div>
+        <div class="stat-row"><span class="stat-label">Pump Timeout</span><span id="log-timeout" class="pill pill-off"><span class="led" style="background:var(--red)"></span>OK</span></div>
+      </div>
+    </div>
+
+    <div class="glass card">
+      <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
+        <span>Event Log (newest first)</span>
+        <button class="btn btn-ghost" onclick="App.events=[];updateLogsTable()" style="padding:4px 10px;font-size:11px">Clear</button>
+      </div>
+      <div style="overflow-x:auto;margin-top:8px">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Level</th>
+              <th>Message</th>
+            </tr>
+          </thead>
+          <tbody id="log-tbody">
+            <tr><td colspan="3" style="color:var(--text-dim);text-align:center;padding:16px">No events yet — connect to ESP32</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════
+       PAGE: SETTINGS
+  ════════════════════════════════════════════════════════ -->
+  <div class="page" id="page-settings">
+    <div class="eyebrow">Configuration</div>
+    <h2 class="section-title">System Settings</h2>
+
+    <div class="grid grid-2">
+      <div class="glass card">
+        <div class="card-header">Thresholds & SMS Alerts</div>
+        <div class="settings-group">
+          <label class="settings-label">Water HIGH Threshold (%) — pump turns ON</label>
+          <input type="number" class="settings-input" id="set-high" value="80" min="50" max="95"/>
+        </div>
+        <div class="settings-group">
+          <label class="settings-label">Water LOW Threshold (%) — pump turns OFF</label>
+          <input type="number" class="settings-input" id="set-low" value="20" min="5" max="49"/>
+        </div>
+        <div class="settings-group">
+          <label class="settings-label">Pump Timeout (seconds)</label>
+          <input type="number" class="settings-input" id="set-timeout" value="300" min="30" max="3600"/>
+        </div>
+        <div class="settings-group">
+          <label class="settings-label">SMS Alert Phone Number</label>
+          <div style="display:flex; gap:8px">
+            <input type="text" class="settings-input" id="set-phone" value="+917204023692" style="flex:1"/>
+            <button class="btn btn-primary" id="btn-save-phone" style="padding:0 12px; height:38px; font-size:11px; margin-top:0">Update</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass card">
+        <div class="card-header">Network & Device</div>
+        <div class="stat-row"><span class="stat-label">AP SSID</span><span class="stat-value mono">SolarDewatering</span></div>
+        <div class="stat-row"><span class="stat-label">Password</span><span class="stat-value mono">dewater2024</span></div>
+        <div class="stat-row"><span class="stat-label">IP Address</span><span class="stat-value mono text-cyan">192.168.4.1</span></div>
+        <div class="stat-row"><span class="stat-label">WS Endpoint</span><span class="stat-value mono">ws://192.168.4.1/ws</span></div>
+        <div class="stat-row"><span class="stat-label">Firmware</span><span class="stat-value mono">v1.0.0</span></div>
+        <div class="stat-row"><span class="stat-label">Hardware</span><span class="stat-value mono">ESP32-WROOM-32</span></div>
+      </div>
+    </div>
+
+    <div class="glass card mt-8">
+      <div class="card-header">System Info (Live)</div>
+      <div class="grid grid-4" style="margin-top:8px">
+        <div class="stat-row"><span class="stat-label">Free Heap</span><span class="stat-value mono" id="set-heap">--</span></div>
+        <div class="stat-row"><span class="stat-label">Uptime</span><span class="stat-value mono" id="set-uptime">--</span></div>
+        <div class="stat-row"><span class="stat-label">WS Clients</span><span class="stat-value mono">1</span></div>
+        <div class="stat-row"><span class="stat-label">ADC Ref</span><span class="stat-value mono">3.3V</span></div>
+      </div>
+    </div>
+  </div>
+
+</div> <!-- /app -->
+
+<!-- ══ COMPONENT DATA ════════════════════════════════════════ -->
+<script>
+const COMPONENTS_DATA = [
+  {
+    icon: '🔬', name: 'ESP32 DevKit V1',  qty: 'x1', color: '#22D3EE',
+    purpose: 'Main microcontroller — runs firmware, reads sensors, controls relay, renders OLED, hosts web server',
+    spec: 'Dual-core Xtensa LX6 @ 240MHz, 520KB SRAM, 4MB Flash, Wi-Fi + BT',
+    pins: 'GPIO4,5,16,17,18,21,22,23,25,26,27,34',
+    principle: 'Runs Arduino firmware on both cores. Core 0 handles Wi-Fi stack. Core 1 runs the main loop with millis() scheduling.'
+  },
+  {
+    icon: '☀️', name: 'Solar Panel 6V 3W', qty: 'x1', color: '#FFB020',
+    purpose: 'Converts sunlight to DC power for charging the battery bank',
+    spec: '6V open-circuit, 3W max power, Polycrystalline, 200×150mm',
+    pins: '+ → TP4056 IN+, − → TP4056 IN−',
+    principle: 'Photovoltaic cells generate current proportional to light intensity. Output feeds directly into the TP4056 charging module.'
+  },
+  {
+    icon: '⚡', name: 'TP4056 Charger',   qty: 'x1', color: '#34D399',
+    purpose: 'Safely charges Li-ion batteries from the solar panel with over-charge and over-discharge protection',
+    spec: 'Constant-current/voltage Li-ion charger, 1A charge current, DW01+FS8205 protection',
+    pins: 'IN+ ← Solar+, B+ → Battery+, OUT+ → MT3608',
+    principle: 'Uses CC-CV charging algorithm. Switches from constant current (bulk) to constant voltage (absorption). Protection IC cuts off at 4.2V (charge) and 2.9V (discharge).'
+  },
+  {
+    icon: '🔋', name: '18650 Li-ion ×2',   qty: 'x2', color: '#34D399',
+    purpose: 'Energy storage for night-time and low-sun operation',
+    spec: '3.7V nominal, 2600mAh each, connected in parallel for 5200mAh total',
+    pins: '+ → TP4056 B+, − → GND',
+    principle: 'Parallel configuration doubles capacity while keeping voltage at 3.7V nominal (3.0V min, 4.2V max). Voltage read via GPIO34 ADC through a divider.'
+  },
+  {
+    icon: '↑', name: 'MT3608 Boost',     qty: 'x1', color: '#FFB020',
+    purpose: 'Steps up battery voltage (3.0–4.2V) to a stable 5V rail for ESP32 and peripherals',
+    spec: 'Input: 2–24V, Output: up to 28V, 2A, 93% efficiency, SY8120B controller',
+    pins: 'IN+ ← Battery+, OUT+ → ESP32 VIN',
+    principle: 'Switched-mode boost converter. Inductor stores energy when switch is ON, releases at higher voltage when switch is OFF. Feedback resistors set output to 5V.'
+  },
+  {
+    icon: '📡', name: 'JSN-SR04T',        qty: 'x1', color: '#22D3EE',
+    purpose: 'Waterproof non-contact water level measurement (primary sensor)',
+    spec: '20–600cm range, IP67, 40kHz ultrasonic, trigger-echo GPIO interface',
+    pins: 'TRIG → GPIO5, ECHO → GPIO16, VCC → 5V',
+    principle: 'ESP32 sends 10µs trigger pulse. Module emits 40kHz ultrasonic burst. Echo pin goes HIGH for duration of round-trip. Distance = (pulseWidth × 0.01715) cm.'
+  },
+  {
+    icon: '🔴', name: 'Float Sensor',     qty: 'x1', color: '#60A5FA',
+    purpose: 'Redundant mechanical backup sensor — confirms high water level via physical contact',
+    spec: 'Vertical reed switch, NO/NC configurable, PVC body, 1A @ 100VAC',
+    pins: 'Signal → GPIO4 (INPUT_PULLUP)',
+    principle: 'Magnetic float rises with water. When float reaches trigger position, internal reed switch closes, pulling GPIO4 LOW through the internal pullup resistor.'
+  },
+  {
+    icon: '🔌', name: 'Relay Module',     qty: 'x1', color: '#FB7185',
+    purpose: 'Electrically isolates and switches high-power pump circuit from ESP32 logic',
+    spec: '5V coil, opto-isolated, 10A @ 250VAC contacts, normally-open/closed',
+    pins: 'IN → GPIO23, VCC → 5V, GND → GND',
+    principle: 'ESP32 GPIO23 (3.3V) drives optocoupler which activates relay coil. Relay contacts switch pump power independently. Opto-isolation protects ESP32 from back-EMF.'
+  },
+  {
+    icon: '💧', name: 'Mini Water Pump',  qty: 'x1', color: '#22D3EE',
+    purpose: 'Removes accumulated water from sump/tank when level crosses high threshold',
+    spec: 'DC submersible, 3–6V, ~120L/hr flow rate, self-priming',
+    pins: 'Powered through relay NC/COM contacts',
+    principle: 'Centrifugal impeller driven by DC motor. Relay closes circuit to apply power. Pump runs until water drops to low threshold or timeout triggers safety stop.'
+  },
+  {
+    icon: '📺', name: 'SSD1306 OLED',     qty: 'x1', color: '#34D399',
+    purpose: 'Local real-time status display — no phone needed to check system',
+    spec: '128×64 pixels, I2C (0x3C), monochrome, 0.96" diagonal, 3.3V',
+    pins: 'SDA → GPIO21, SCL → GPIO22, VCC → 3.3V',
+    principle: 'I2C communication at 400kHz. Adafruit SSD1306 library renders frames to internal buffer then pushes to display RAM. 3 auto-cycling pages every 3 seconds.'
+  },
+  {
+    icon: '📶', name: 'SIM800L GSM',      qty: 'x1', color: '#60A5FA',
+    purpose: 'Sends SMS alerts to owner for pump events, faults, and battery warnings',
+    spec: 'Quad-band GSM/GPRS, UART 9600bps, 4.0V supply required',
+    pins: 'TX → GPIO18 (RX), RX → GPIO17 (TX), VCC → 4.0V (separate regulated)',
+    principle: 'TinyGSM library communicates via AT commands over UART2. Registers on GSM network, then uses ATD command to send SMS. Signal strength polled every 30 seconds.'
+  },
+  {
+    icon: '🟢', name: 'Green LED',         qty: 'x1', color: '#34D399',
+    purpose: 'Visual indicator — pump running (flashing) / system healthy (solid)',
+    spec: '5mm, green, 2.0V Vf, 20mA max, 330Ω series resistor',
+    pins: 'Anode → GPIO26 (via 330Ω), Cathode → GND',
+    principle: 'GPIO26 outputs 3.3V HIGH. Current through 330Ω resistor limits LED current to ~10mA. ON when pump is running or system is healthy.'
+  },
+  {
+    icon: '🔴', name: 'Red LED',           qty: 'x1', color: '#FB7185',
+    purpose: 'Visual indicator — fault condition / pump timeout / sensor error',
+    spec: '5mm, red, 2.0V Vf, 20mA max, 330Ω series resistor',
+    pins: 'Anode → GPIO27 (via 330Ω), Cathode → GND',
+    principle: 'GPIO27 outputs 3.3V HIGH on any fault condition. Remains ON until fault is cleared. Pulses on pump timeout warning.'
+  },
+  {
+    icon: '🔊', name: 'Piezo Buzzer',      qty: 'x1', color: '#FFB020',
+    purpose: 'Audible alarm when water level exceeds critical threshold (95%)',
+    spec: 'Active buzzer, 5V, 85dB @ 10cm, 2300Hz resonant frequency',
+    pins: '+ → GPIO25 (via NPN transistor), − → GND',
+    principle: 'GPIO25 HIGH activates NPN transistor (BC547) which switches 5V to buzzer coil. Sound frequency determined by internal oscillator in active buzzer.'
+  },
+  {
+    icon: '⚖️', name: 'Voltage Divider',  qty: 'x1', color: '#FFB020',
+    purpose: 'Scales battery voltage (3.0–4.2V) down to ESP32 ADC range (0–3.3V)',
+    spec: '2× 100kΩ resistors forming 1:2 divider, Vout = Vbat/2',
+    pins: 'Vbat → R1(100kΩ) → R2(100kΩ) → GND, midpoint → GPIO34',
+    principle: 'Voltage divider rule: Vout = Vbat × R2/(R1+R2). With equal resistors: Vout = Vbat/2. Max battery 4.2V → 2.1V at ADC. ESP32 measures with 12-bit ADC (0-4095).'
+  }
+];
+</script>
+
+<!-- ══ CIRCUIT DATA ══════════════════════════════════════════ -->
+<script>
+const CIRCUIT_NODES = [
+  { id:'solar',   x: 60,  y: 60,  label:'Solar\n6V 3W',  color:'#FFB020', gpio:'--',       volt:'6V OC'    },
+  { id:'tp4056',  x: 220, y: 60,  label:'TP4056\nCharger', color:'#34D399', gpio:'--',      volt:'4.2V out' },
+  { id:'bat',     x: 380, y: 60,  label:'18650×2\nBattery',color:'#34D399',gpio:'GPIO34',   volt:'3.7V nom' },
+  { id:'boost',   x: 540, y: 60,  label:'MT3608\nBoost',  color:'#FFB020', gpio:'--',       volt:'5V out'   },
+  { id:'esp32',   x: 380, y: 220, label:'ESP32\nDevKit V1',color:'#22D3EE',gpio:'Multiple', volt:'3.3V'     },
+  { id:'jsn',     x: 100, y: 220, label:'JSN-SR04T\nUltrasonic',color:'#60A5FA',gpio:'GPIO5/16',volt:'5V'  },
+  { id:'float',   x: 100, y: 330, label:'Float\nSensor',  color:'#60A5FA', gpio:'GPIO4',    volt:'3.3V'     },
+  { id:'oled',    x: 660, y: 220, label:'SSD1306\nOLED',  color:'#34D399', gpio:'GPIO21/22',volt:'3.3V'     },
+  { id:'sim800',  x: 660, y: 330, label:'SIM800L\nGSM',   color:'#60A5FA', gpio:'GPIO17/18',volt:'4.0V'     },
+  { id:'relay',   x: 380, y: 330, label:'Relay\nModule',  color:'#FB7185', gpio:'GPIO23',   volt:'5V coil'  },
+  { id:'pump',    x: 380, y: 430, label:'Water\nPump',    color:'#22D3EE', gpio:'--',        volt:'5V DC'    },
+  { id:'buzzer',  x: 660, y: 430, label:'Buzzer',         color:'#FFB020', gpio:'GPIO25',   volt:'5V'       },
+  { id:'ledg',    x: 220, y: 430, label:'Green\nLED',     color:'#34D399', gpio:'GPIO26',   volt:'3.3V'     },
+  { id:'ledr',    x: 540, y: 430, label:'Red\nLED',       color:'#FB7185', gpio:'GPIO27',   volt:'3.3V'     },
+];
+const CIRCUIT_WIRES = [
+  ['solar','tp4056'], ['tp4056','bat'], ['bat','boost'], ['boost','esp32'],
+  ['jsn','esp32'], ['float','esp32'], ['esp32','oled'], ['esp32','sim800'],
+  ['esp32','relay'], ['relay','pump'], ['esp32','buzzer'], ['esp32','ledg'], ['esp32','ledr'],
+  ['bat','esp32']  // direct: battery monitoring ADC
+];
+</script>
+
+<!-- ══ SCRIPTS ════════════════════════════════════════════════ -->
+<script src="app.js"></script>
+<script src="dashboard.js"></script>
+<script src="simulation.js"></script>
+
+<!-- ══ INLINE CIRCUIT + COMPONENT RENDERERS ═════════════════ -->
+<script>
+// ── Circuit Diagram ──────────────────────────────────────────
+const Circuit = (() => {
+  let zoom = 1, panX = 0, panY = 0, dragging = false, lastX = 0, lastY = 0, built = false;
+
+  function nodeById(id) { return CIRCUIT_NODES.find(n => n.id === id); }
+
+  function draw() {
+    const svg = document.getElementById('circuit-svg');
+    if (!svg) return;
+    const vp = `<g id="ckt-vp" transform="translate(${panX},${panY}) scale(${zoom})">`;
+
+    const wires = CIRCUIT_WIRES.map(([a,b]) => {
+      const A = nodeById(a), B = nodeById(b);
+      if (!A || !B) return '';
+      const ax = A.x + 45, ay = A.y + 20, bx = B.x, by = B.y + 20;
+      const mx = (ax + bx) / 2;
+      return `<path class="ckt-wire" data-a="${a}" data-b="${b}"
+                d="M${ax} ${ay} C${mx} ${ay},${mx} ${by},${bx} ${by}"
+                stroke="#4a6a7a" stroke-width="2" fill="none"
+                style="cursor:pointer;transition:stroke 0.2s"/>`;
+    }).join('');
+
+    const nodes = CIRCUIT_NODES.map(n => `
+      <g class="ckt-node" data-id="${n.id}" transform="translate(${n.x},${n.y})" style="cursor:pointer">
+        <rect width="90" height="36" rx="8" fill="#0D1420" stroke="${n.color}" stroke-width="1.5" stroke-opacity="0.6"/>
+        <text x="45" y="13" text-anchor="middle" font-size="9" fill="${n.color}" font-family="JetBrains Mono">${n.label.split('\n')[0]}</text>
+        <text x="45" y="25" text-anchor="middle" font-size="8" fill="#7A96B0" font-family="JetBrains Mono">${n.label.split('\n')[1]||''}</text>
+      </g>`).join('');
+
+    svg.innerHTML = vp + wires + nodes + '</g>';
+
+    // Hover wires
+    svg.querySelectorAll('.ckt-wire').forEach(el => {
+      el.addEventListener('mouseenter', e => {
+        el.setAttribute('stroke', '#22D3EE');
+        el.setAttribute('stroke-width', '3');
+        const A = nodeById(el.dataset.a), B = nodeById(el.dataset.b);
+        showTip(e, `${A.label.replace('\n',' ')} → ${B.label.replace('\n',' ')}`,
+          'Signal / power path', '', 'Hover to trace; click component for detail.');
+      });
+      el.addEventListener('mouseleave', () => {
+        el.setAttribute('stroke', '#4a6a7a');
+        el.setAttribute('stroke-width', '2');
+        hideTip();
+      });
+    });
+
+    // Click nodes
+    svg.querySelectorAll('.ckt-node').forEach(el => {
+      el.addEventListener('click', e => {
+        const n = nodeById(el.dataset.id);
+        showTip(e, n.label.replace('\n',' '), n.gpio, n.volt, '');
+      });
+    });
+  }
+
+  function showTip(e, label, gpio, volt, desc) {
+    const tip = document.getElementById('circuit-tooltip');
+    const wrap = document.getElementById('circuit-wrap');
+    if (!tip || !wrap) return;
+    const rect = wrap.getBoundingClientRect();
+    tip.innerHTML = `<b style="color:var(--cyan)">${label}</b><br>
+      <span class="mono" style="font-size:10px;color:var(--text-dim)">GPIO: ${gpio}</span><br>
+      <span class="mono" style="font-size:10px;color:var(--text-dim)">Voltage: ${volt}</span>
+      ${desc ? `<p style="margin:4px 0 0;font-size:11px;color:var(--text-dim)">${desc}</p>` : ''}`;
+    tip.style.left = Math.min(e.clientX - rect.left + 12, rect.width - 250) + 'px';
+    tip.style.top  = (e.clientY - rect.top - 10) + 'px';
+    tip.style.opacity = '1';
+  }
+  function hideTip() {
+    const tip = document.getElementById('circuit-tooltip');
+    if (tip) tip.style.opacity = '0';
+  }
+
+  function init() {
+    if (built) return;
+    built = true;
+    draw();
+
+    const svg = document.getElementById('circuit-svg');
+    const wrap = document.getElementById('circuit-wrap');
+    if (!svg || !wrap) return;
+
+    document.getElementById('cz-in')?.addEventListener('click',  () => { zoom = Math.min(2.5, zoom + 0.2); draw(); });
+    document.getElementById('cz-out')?.addEventListener('click', () => { zoom = Math.max(0.4, zoom - 0.2); draw(); });
+    document.getElementById('cz-rst')?.addEventListener('click', () => { zoom = 1; panX = 0; panY = 0; draw(); });
+
+    svg.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.max(0.4, Math.min(2.5, zoom - e.deltaY * 0.001)); draw(); }, { passive: false });
+    svg.addEventListener('mousedown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener('mousemove', e => {
+      if (!dragging) return;
+      panX += e.clientX - lastX; panY += e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY; draw();
+    });
+    window.addEventListener('mouseup', () => dragging = false);
+  }
+
+  return { init };
+})();
+
+// ── Component Explorer ────────────────────────────────────────
+(function initComponents() {
+  const grid = document.getElementById('comp-grid');
+  const detail = document.getElementById('comp-detail');
+  if (!grid) return;
+
+  let selected = null;
+
+  grid.innerHTML = COMPONENTS_DATA.map((c, i) => `
+    <div class="glass comp-card" data-idx="${i}">
+      <div class="comp-icon-area" style="color:${c.color}">${c.icon}</div>
+      <div class="comp-name">${c.name}</div>
+      <div class="comp-qty">${c.qty}</div>
+    </div>`).join('');
+
+  grid.querySelectorAll('.comp-card').forEach(card => {
+    card.addEventListener('click', () => {
+      const idx = parseInt(card.dataset.idx);
+      const c = COMPONENTS_DATA[idx];
+
+      grid.querySelectorAll('.comp-card').forEach(cc => cc.classList.remove('selected'));
+
+      if (selected === idx) {
+        selected = null;
+        detail.classList.remove('open');
+        return;
+      }
+
+      selected = idx;
+      card.classList.add('selected');
+
+      detail.innerHTML = `
+        <h3 style="font-family:var(--font-display);margin-bottom:4px">${c.icon} ${c.name}</h3>
+        <p style="color:var(--text-dim);font-size:13px;margin-bottom:16px">${c.qty}</p>
+        <div class="comp-spec-row"><span class="comp-spec-label text-dim">Purpose</span><span>${c.purpose}</span></div>
+        <div class="comp-spec-row"><span class="comp-spec-label text-dim">Specifications</span><span class="mono" style="font-size:12px">${c.spec}</span></div>
+        <div class="comp-spec-row"><span class="comp-spec-label text-dim">Pin Connections</span><span class="mono text-cyan" style="font-size:12px">${c.pins}</span></div>
+        <div class="comp-spec-row"><span class="comp-spec-label text-dim">Working Principle</span><span style="font-size:13px;line-height:1.6">${c.principle}</span></div>
+      `;
+      detail.classList.add('open');
+      detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  });
+})();
+
+// ── Clock ─────────────────────────────────────────────────────
+setInterval(() => {
+  const el = document.getElementById('nav-time');
+  if (el) el.textContent = new Date().toLocaleTimeString('en', { hour12: false });
+}, 1000);
+
+// ── Simulation stat cards update ──────────────────────────────
+const _origUpdateAll = window.updateAllUI;
+window.updateAllUI = function() {
+  _origUpdateAll && _origUpdateAll();
+  const d = App.data;
+  setEl('sim-stat-water', `${parseFloat(d.waterLevelPct).toFixed(1)}%`);
+  setEl('sim-stat-batt',  `${d.batteryPct}%`);
+  if (document.getElementById('sim-stat-pump')) {
+    setPill('sim-stat-pump',   d.pumpOn,   'RUNNING', 'IDLE');
+    setPill('sim-stat-charge', d.isCharging,'CHARGING','IDLE');
+  }
+  // Logs page alerts
+  if (document.getElementById('log-water-high')) {
+    setPill('log-water-high', d.waterLevelPct >= 80, 'HIGH!',  'OK');
+    setPill('log-batt-low',   d.batteryPct <= 20,   'LOW!',   'OK');
+    setPill('log-fault',      d.sensorFault,         'FAULT!', 'OK');
+    setPill('log-timeout',    d.pumpTimedOut,         'YES',    'OK');
+    setEl('log-sim-ready', d.simReady ? 'YES' : 'NO');
+    setEl('sms-last',  d.lastSms  || '—');
+    setEl('sms-count', d.smsSentCount);
+  }
+  // Settings live info
+  setEl('set-heap',   `${Math.round(d.freeHeap / 1024)} KB`);
+  setEl('set-uptime', formatUptime(d.uptime));
+};
+</script>
+
+</body>
+</html>
