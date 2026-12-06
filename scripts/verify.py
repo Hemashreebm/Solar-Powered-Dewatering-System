@@ -16,12 +16,13 @@ lines = []
 
 def execute(args):
     command = [str(arg) for arg in args]
-    lines.append("$ " + shlex.join(command))
+    display = ["python" if item == sys.executable else item for item in command]
+    lines.append("$ " + shlex.join(display))
     result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             encoding="utf8", errors="replace")
     lines.extend([result.stdout.rstrip(), f"exit={result.returncode}"])
     if result.returncode:
-        raise RuntimeError(f"{command[0]} failed")
+        raise RuntimeError(f"{display[0]} exited with status {result.returncode}")
 
 def linux(tool, *args):
     if shutil.which(tool):
@@ -47,7 +48,8 @@ if __name__ == "__main__":
     else:
         status = 0
     record = "\n".join(lines) + "\n"
+    record = record.replace(str(ROOT), ".").replace(sys.executable, "python")
     (ROOT / "logs").mkdir(exist_ok=True)
-    (ROOT / "logs/verification.txt").write_text(record.replace(str(ROOT), "."), encoding="utf8")
+    (ROOT / "logs/verification.txt").write_text(record, encoding="utf8")
     print(record)
     sys.exit(status)
