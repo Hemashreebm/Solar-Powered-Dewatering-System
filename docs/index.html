@@ -370,15 +370,7 @@ footer a{color:var(--cyan);text-underline-offset:3px}
 // │  STEP 1: Replace these values with your Firebase project     │
 // │  Get from: Firebase Console → Project Settings → General     │
 // └──────────────────────────────────────────────────────────────┘
-const FIREBASE_CONFIG = {
-  apiKey:            "YOUR_API_KEY",           // ← Replace
-  authDomain:        "YOUR_PROJECT.firebaseapp.com",
-  databaseURL:       "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
-  projectId:         "YOUR_PROJECT_ID",
-  storageBucket:     "YOUR_PROJECT.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId:             "YOUR_APP_ID"
-};
+const FIREBASE_CONFIG = { apiKey: '', databaseURL: '' };
 // When databaseURL above is correct, data will appear automatically
 // as the ESP32 pushes to Firebase every 10 seconds.
 </script>
@@ -610,7 +602,7 @@ function initFirebase() {
   if (!isFirebaseConfigured()) {
     document.getElementById('setup-banner').style.display = 'block';
     document.getElementById('config-hint').textContent =
-      '// In config.h on ESP32:\n#define FIREBASE_HOST "your-project-default-rtdb.firebaseio.com"\n#define FIREBASE_SECRET "your-secret"';
+      '// In config.h on ESP32:\n#define FIREBASE_HOST "example.invalid"\n#define FIREBASE_SECRET "your-secret"';
     setFbStatus(false, 'Not configured');
     return;
   }

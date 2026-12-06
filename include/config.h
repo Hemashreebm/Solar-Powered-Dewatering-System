@@ -5,8 +5,8 @@
 // ============================================================
 
 // ─── Wi-Fi Access Point (ESP32 hosts this) ─────────────────
-#define WIFI_AP_SSID        "SolarDewatering"
-#define WIFI_AP_PASSWORD    "dewater2024"
+#define WIFI_AP_SSID        "SolarSafe-Bench"
+#define WIFI_AP_PASSWORD    "replace-before-use"
 #define WIFI_AP_IP          "192.168.4.1"
 #define WIFI_AP_GATEWAY     "192.168.4.1"
 #define WIFI_AP_SUBNET      "255.255.255.0"
@@ -15,23 +15,23 @@
 
 // ─── Wi-Fi Station (connect to home router for Firebase) ───
 // ↓↓ SET YOUR HOME WiFi SSID AND PASSWORD HERE ↓↓
-#define WIFI_STA_ENABLED    true
-#define WIFI_STA_SSID       "AUSTUDENT"      // WiFi SSID
-#define WIFI_STA_PASSWORD   "4592cdef0912"  // WiFi Password
+#define WIFI_STA_ENABLED    false
+#define WIFI_STA_SSID       ""
+#define WIFI_STA_PASSWORD   ""
 #define WIFI_STA_TIMEOUT_MS 15000UL  // 15 second connection timeout
 
 // ─── Firebase Realtime Database ────────────────────────────
 // ↓↓ SET YOUR FIREBASE PROJECT URL AND SECRET HERE ↓↓
 // Get from Firebase Console → Project Settings → Service Accounts
-#define FIREBASE_ENABLED    true
-#define FIREBASE_HOST       "your-project-default-rtdb.firebaseio.com" // ← Change
-#define FIREBASE_SECRET     "your-database-secret"                     // ← Change
+#define FIREBASE_ENABLED    false
+#define FIREBASE_HOST       ""
+#define FIREBASE_SECRET     ""
 #define FIREBASE_PUSH_MS    10000UL  // Push data every 10 seconds
 
 // ─── GSM / SMS Configuration ───────────────────────────────
 #define GSM_BAUD_RATE       9600
-#define SMS_PHONE_NUMBER    "+916302074378"    // Reverted number
-#define SMS_ENABLED         true
+#define SMS_PHONE_NUMBER    ""
+#define SMS_ENABLED         false
 
 // ─── Water Level Thresholds ────────────────────────────────
 #define WATER_HIGH_PCT      80.0f   // Pump ON  threshold (%)

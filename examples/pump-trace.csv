@@ -1,0 +1,14 @@
+case,now_ms,level_pct,battery_V,high_float,mock_relay,fault,mock_sms_count
+high starts,0,85,3.8,1,1,0,1
+hysteresis,100,50,3.8,0,1,0,1
+low stops,200,20,3.8,0,0,0,2
+float contradicts level,300,20,3.8,1,0,2,3
+manual lockout,310,85,3.8,1,0,2,3
+ack leaves off,320,85,3.8,1,0,0,4
+restart,330,85,3.8,1,1,0,5
+runtime cap,300330,85,3.8,1,0,6,6
+timeout latched,300331,85,3.8,1,0,6,6
+stale,301831,85,3.8,1,0,3,7
+brownout,300330,85,3.1,1,0,4,8
+lost heartbeat,300330,85,3.8,1,0,5,9
+invalid echo,300330,nan,3.8,1,0,1,10

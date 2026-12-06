@@ -1,0 +1,6 @@
+Item,Quantity,Purpose
+ESP32 DevKit V1,1,Bench target
+JSN-SR04T,1,Check echo level shifting
+Float switch,1,Input with pull-up
+100 kΩ resistors,2,Example battery divider
+Relay or pump,0,Serial mock output
