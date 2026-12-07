@@ -1,0 +1,10 @@
+$ pio run -e solar_bench
+PlatformIO Core 6.1.19
+Processing solar_bench (platform: espressif32@6.10.0; framework: arduino; board: esp32dev)
+PLATFORM: Espressif 32 (6.10.0) > Espressif ESP32 Dev Module
+HARDWARE: ESP32 240MHz, 320KB RAM, 4MB Flash
+RAM:   [=         ]   6.6% (used 21680 bytes from 327680 bytes)
+Flash: [==        ]  21.2% (used 277873 bytes from 1310720 bytes)
+======================== [SUCCESS] Took 157.13 seconds ========================
+solar_bench    SUCCESS   00:02:37.130
+========================= 1 succeeded in 00:02:37.130 =========================
